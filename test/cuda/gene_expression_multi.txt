@@ -1,0 +1,4 @@
+sample_1	sample_2	sample_3	sample_4	sample_5	sample_6
+gene_1	10	20	30	40	15	35
+gene_2	5	7	30	33	9	40
+gene_3	100	80	95	70	60	55
