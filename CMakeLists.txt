@@ -46,10 +46,37 @@ set_target_properties(qbycycle PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINA
 target_link_libraries(bamtofastq BamTools)
 
 
-find_package(CUDAToolkit QUIET)
-if(CUDAToolkit_FOUND)
-  message(STATUS "CUDA Toolkit found.")
-  # Additional CUDA configurations can be done here
+#################################################################
+# GPU tools: built only when a CUDA compiler (nvcc) is available.
+#   Disable explicitly with -DBUILD_CUDA_TOOLS=OFF.
+#   Point at a specific compiler with -DCMAKE_CUDA_COMPILER=/path/to/nvcc
+#   (or the CUDACXX environment variable) if nvcc isn't on PATH.
+option(BUILD_CUDA_TOOLS "Build the GPU tools when a CUDA compiler is available" ON)
+
+set(CUDA_TOOLS cuda_PCA cuda_lmFit)
+list(JOIN CUDA_TOOLS ", " CUDA_TOOLS_STR)
+
+if(BUILD_CUDA_TOOLS)
+  include(CheckLanguage)
+  check_language(CUDA)
+endif()
+
+if(BUILD_CUDA_TOOLS AND CMAKE_CUDA_COMPILER)
+  enable_language(CUDA)
+  set(CMAKE_CUDA_STANDARD 14)
+  set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+  find_package(CUDAToolkit REQUIRED)   # CUDA::cublas, CUDA::cusolver
+  message(STATUS "CUDA compiler found (${CMAKE_CUDA_COMPILER}, CUDA ${CUDAToolkit_VERSION}): building ${CUDA_TOOLS_STR}")
+
+  foreach(tool ${CUDA_TOOLS})
+    add_executable(${tool} src/cuda/${tool}.cpp)
+    set_source_files_properties(src/cuda/${tool}.cpp PROPERTIES LANGUAGE CUDA)   # compile with nvcc
+    target_include_directories(${tool} PRIVATE "${PROJECT_SOURCE_DIR}/lib/cuda")
+    target_link_libraries(${tool} PRIVATE CUDA::cublas CUDA::cusolver)
+    set_target_properties(${tool} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+  endforeach()
+elseif(BUILD_CUDA_TOOLS)
+  message(STATUS "No CUDA compiler found: skipping GPU tools (${CUDA_TOOLS_STR})")
 else()
-  message(STATUS "CUDA Toolkit not found.")
+  message(STATUS "BUILD_CUDA_TOOLS=OFF: skipping GPU tools (${CUDA_TOOLS_STR})")
 endif()
